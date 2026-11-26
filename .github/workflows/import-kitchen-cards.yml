@@ -1,0 +1,50 @@
+name: Import verified kitchen cards
+on:
+  push:
+    branches: [menu-update-2026-11-26-kitchen]
+    paths: ['.github/workflows/import-kitchen-cards.yml', 'GARAGE_kitchen_PNG_update_v3.zip']
+permissions:
+  contents: write
+concurrency:
+  group: import-kitchen-cards
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: menu-update-2026-11-26-kitchen
+      - name: Validate and replace only approved PNG files
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile, struct
+          archive = pathlib.Path('GARAGE_kitchen_PNG_update_v3.zip')
+          assert hashlib.sha256(archive.read_bytes()).hexdigest() == 'c1eace798e9abc569ec8860301cd4bfc6e8122b2c8e6d834b9eb1debabeeee33'
+          expected = {f'images/Gor_bluda/{i}.png' for i in range(1,29)} | {f'images/Salaty/{i}.png' for i in (13,14)}
+          with zipfile.ZipFile(archive) as z:
+              assert len(z.infolist()) == len(expected)
+              assert set(z.namelist()) == expected
+              assert z.testzip() is None
+              assert sum(i.file_size for i in z.infolist()) < 50_000_000
+              data = {n:z.read(n) for n in sorted(expected)}
+              for n,b in data.items():
+                  p = pathlib.Path(n)
+                  assert p.is_file() and not p.is_symlink()
+                  assert b[:8] == b'\x89PNG\r\n\x1a\n'
+                  assert b[12:16] == b'IHDR'
+                  w,h = struct.unpack('>II',b[16:24])
+                  assert w>0 and h>0
+              for n,b in data.items():
+                  p = pathlib.Path(n)
+                  p.write_bytes(b)
+                  assert p.read_bytes() == b
+                  print(n, hashlib.sha256(b).hexdigest())
+          PY
+          git add -- images/Gor_bluda images/Salaty/13.png images/Salaty/14.png
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Import 30 verified kitchen flashcard images'
+          git push origin HEAD:refs/heads/menu-update-2026-11-26-kitchen
