@@ -180,19 +180,20 @@ $(document).ready(function() {
             33: 'Протеиновый коктейль Матча-Фисташка'       
         },
         'Sogr_napitki': {
-            1: 'Горячий бамбл',
-            3: 'Чай ягодный цитрус',
             5: 'Апельсиновый тодди',
-            7: 'Какао малина-ваниль',
-            9: 'Раф апельсиновый пирог',
+            7: 'Чай Таежный',
             11: 'Глинтвейн безалкогольный',
             13: 'Глинтвейн алкогольный'
         },
         'Firm_kofe': {
             1: 'Бамбл кофе',
+            3: 'Латте персик-личи',
             5: 'Эспрессо-тоник',
             7: 'Латте орео',
-            9: 'Айс латте'
+            9: 'Айс латте',
+            11: 'Раф кокосовая конфета',
+            13: 'Chocolatte горячий',
+            15: 'Горячий бамбл'
         },
         'Kakao_kofe_matcha': {
             1: 'Эспрессо',
@@ -205,7 +206,7 @@ $(document).ready(function() {
             15: 'Какао классическое',
             17: 'Флэт Уайт',
             19: 'Халвичный раф',
-           
+            21: 'Матча Грейпфрут-лаванда',
             23: 'Матча Тоник'
         },
         'Chaj': {
@@ -217,10 +218,10 @@ $(document).ready(function() {
             11: 'Чай Имбирь-юдзу'
         },
         'Bezalco': {
-           
             3: 'Bubble Tea Вишня',
             5: 'Bubble Tea Клубничный милкшейк',
-            7: 'Bubble Tea Малина-анчан',
+            7: 'Bubble Tea Анчан-малина',
+            9: 'Лимонад Клубника-фейхоа',
             11: 'Малиновый милкшейк',
             13: 'Милкшейк Сникерс',
             15: 'Милкшейк Орео',
@@ -228,7 +229,6 @@ $(document).ready(function() {
             19: 'Мохито Ягодный',
             21: 'Мохито Маракуйя',
             23: 'Лимонад Маракуйя-малина',
-            
             27: 'Пина Колада NO ALCO'
         },
         'alco': {
@@ -259,19 +259,19 @@ $(document).ready(function() {
             17: 'Ягодно-цитрусовый шот'
         },
      'sezonnoe': {
-    1: 'Сбитень БА',
-    3: 'Чай Карамельное яблоко',
-    5: 'Пельмени с тунцом и креветкой',
-    7: 'Свиная грудинка с пюре и домашней аджикой',
-    9: 'Крем-суп из батата с кокосовым молоком',
-    11: 'Тартар из тунца',
-    13: 'Нисуаз с тунцом'
-}
+            1: 'Сбитень БА',
+            3: 'Чай Карамельное яблоко',
+            5: 'Пельмени с тунцом и креветкой',
+            7: 'Свиная грудинка с пюре и домашней аджикой',
+            9: 'Крем-суп из батата с кокосовым молоком',
+            11: 'Тартар из тунца',
+            13: 'Нисуаз с тунцом'
+        }
     };
 
     const GROUPS = {
         dinner: ['Salaty', 'Zacuski', 'Supy', 'Gor_bluda', 'Draniki', 'Pasta', 'Burgery_tostada', 'Pizza', 'Deserty'],
-        bar: ['Sogr_napitki', 'Firm_kofe', 'Kakao_kofe_matcha', 'Chaj', 'Bezalco', 'alco', 'Alco_1 1']
+        bar: ['Sogr_napitki', 'Firm_kofe', 'Kakao_kofe_matcha', 'Chaj', 'Bezalco', 'alco', 'Alco_1 1', 'sezonnoe']
     };
 
     const ALL_SECTIONS = [
@@ -428,6 +428,8 @@ $(document).ready(function() {
         const promises = sectionsList.map(loadCardsFromSection);
         const results = await Promise.all(promises);
         allCards = results.flat();
+        // Seasonal food stays out of the bar-only training group.
+        if (!allMode && group === 'bar') allCards = allCards.filter(card => card.sectionName !== 'sezonnoe' || [1, 3].includes(card.imgIndex));
 
         if (!allCards.length) {
             $sectionTitle.text(`Не найдено карточек для ${title}`);
