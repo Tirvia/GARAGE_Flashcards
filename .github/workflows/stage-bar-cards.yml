@@ -1,0 +1,52 @@
+name: Stage bar card archives for review
+on:
+  push:
+    branches: [menu-update-2026-11-30-bar]
+    paths: ['.github/workflows/stage-bar-cards.yml']
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: menu-update-2026-11-30-bar
+      - name: Validate and stage PNG files
+        run: |
+          python3 - <<'PY'
+          import zipfile, pathlib, hashlib, struct, json, subprocess
+          archives = {'Alco_1+1.zip':'042f808ac9eac5c5e07ca22f53c37353e20a6312','Bezalco.zip':'9139c4f26c2d554eb1291a174e37c22902ac57e9','Chaj.zip':'5b6b1ab580a26d4d750e0be28f77287fb6da4dd9','Firm_kofe.zip':'31ae6a73e5c12104058c21977bb2fab943f7cc3d','Kakao_kofe_matcha.zip':'485d6458bad7c08c5c2f6c03a8a6a7d445b43d0f','Sogr_napitki.zip':'8911bd5993d452dd628976217656a70d1b574a53','sezonnoe (1).zip':'217ecaf44198c699f559d8d2de4c11b27fcb7768'}
+          manifest={}
+          for archive, sha in archives.items():
+              assert subprocess.check_output(['git','hash-object',archive],text=True).strip()==sha
+              section=pathlib.Path(archive).stem
+              manifest[section]=[]
+              with zipfile.ZipFile(archive) as z:
+                  infos=[i for i in z.infolist() if not i.is_dir() and not i.filename.startswith('__MACOSX/')]
+                  assert len(infos)<=100 and sum(i.file_size for i in infos)<60_000_000
+                  assert z.testzip() is None
+                  for i in infos:
+                      name=pathlib.PurePosixPath(i.filename)
+                      assert not name.is_absolute() and '..' not in name.parts
+                      if name.suffix.lower()!='.png':
+                          print('Skipped non-PNG:',i.filename)
+                          continue
+                      b=z.read(i)
+                      assert b[:8]==b'\x89PNG\r\n\x1a\n' and b[12:16]==b'IHDR'
+                      w,h=struct.unpack('>II',b[16:24])
+                      assert 0<w<=6000 and 0<h<=6000
+                      dest=pathlib.Path('_bar_review')/section/name.name
+                      assert not dest.exists()
+                      dest.parent.mkdir(parents=True,exist_ok=True)
+                      dest.write_bytes(b)
+                      manifest[section].append({'path':str(dest),'original':i.filename,'size':len(b),'width':w,'height':h,'sha':hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()})
+          pathlib.Path('_bar_review/manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
+          print(json.dumps({k:len(v) for k,v in manifest.items()},ensure_ascii=False))
+          PY
+          git add -- _bar_review
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Stage validated bar PNG files for content review'
+          git push origin HEAD:refs/heads/menu-update-2026-11-30-bar
